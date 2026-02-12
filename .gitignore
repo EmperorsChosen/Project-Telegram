@@ -1,0 +1,6 @@
+venv/
+*.session
+*.session-journal
+requests.db
+__pycache__/
+.env
