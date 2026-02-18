@@ -1,27 +1,24 @@
 import asyncio
-from telethon import TelegramClient, events
-import os
+from telethon import TelegramClient
 
-# Твої дані з my.telegram.org
-API_ID = 31897583  # Заміни на свій
-API_HASH = 'b1b4f12b2d8245fd677b3c4ac3326c31'
-BOT_USERNAME = '@Akorb_bot' 
+async def get_data_from_bot(okpo_code, client, BOT_USERNAME):
+    if not client.is_connected():
+        await client.connect()
+    
+    # 1. Запам'ятовуємо ID останнього повідомлення ПЕРЕД відправкою
+    last_msg = await client.get_messages(BOT_USERNAME, limit=1)
+    last_id = last_msg[0].id if last_msg else 0
 
-client = TelegramClient('anon_session', API_ID, API_HASH)
-
-async def get_data_from_bot(okpo_code):
-    await client.start()
-    # Використовуємо простіший метод замість conversation для стабільності на Windows
+    # 2. Відправляємо запит
     await client.send_message(BOT_USERNAME, str(okpo_code))
     
-    # Чекаємо 5 секунд, щоб бот встиг відповісти
-    await asyncio.sleep(5)
+    # 3. Чекаємо до 60 секунд, поки з'явиться НОВЕ повідомлення (не наш запит)
+    for _ in range(60): 
+        await asyncio.sleep(1)
+        new_msgs = await client.get_messages(BOT_USERNAME, limit=1)
+        if new_msgs and new_msgs[0].id > last_id and not new_msgs[0].out:
+            # Якщо повідомлення нове і воно ВХІДНЕ (не наше)
+            msg = new_msgs[0]
+            return {"text": msg.text, "has_photo": True if msg.photo else False}
     
-    # Беремо останнє повідомлення від бота
-    history = await client.get_messages(BOT_USERNAME, limit=1)
-    if history:
-        msg = history[0]
-        # Перевіряємо, чи є в повідомленні фото [cite: 40]
-        has_photo = True if msg.photo else False
-        return {"text": msg.text, "has_photo": has_photo}
-    return None
+    return None # Якщо за 15 сек нічого не прийшло
